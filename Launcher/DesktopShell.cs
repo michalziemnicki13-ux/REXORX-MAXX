@@ -121,6 +121,8 @@ internal sealed partial class LauncherForm
                 break;
             case "setRam":
                 _ram.Value = Math.Clamp(N("ram", 4), (int)_ram.Minimum, (int)_ram.Maximum);
+                _launcherSettings.RamGb = (int)_ram.Value;
+                SaveLauncherSettings();
                 await SendDesktopStatusAsync("Ustawiono RAM: " + _ram.Value + " GB.");
                 break;
             case "launchHorizon":
