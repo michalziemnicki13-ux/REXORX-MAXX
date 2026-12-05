@@ -89,6 +89,7 @@ async function showProject(id, kind) {
     const response = await fetch(API + '/project/' + encodeURIComponent(id));
     if (!response.ok) throw new Error('Projekt nie odpowiada.');
     const project = await response.json();
+    project.project_id = project.project_id || project.id || id;
     state.currentProject = project;
     $('modalIcon').src = project.icon_url || '';
     $('modalTitle').textContent = project.title || 'Projekt';
