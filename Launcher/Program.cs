@@ -197,29 +197,13 @@ internal sealed class LauncherForm : Form
         var project = _items[index];
         _installButton.Enabled = false;
         _installProgress.Visible = true;
-        _catalogStatus.Text = "Sprawdzam wersje projektu…";
+        _installProgress.Style = ProgressBarStyle.Marquee;
+        _catalogStatus.Text = "Sprawdzam zgodne wersje projektu…";
         try
         {
             var gameVersion = _version.SelectedItem?.ToString() ?? "1.21.11";
             var type = _type.SelectedIndex switch { 1 => "resourcepack", 2 => "shader", _ => "mod" };
             var loader = _loader.Text.ToLowerInvariant();
-            var versionsUrl = Api + "/project/" + Uri.EscapeDataString(project.Id) + "/version?game_versions=" +
-                Uri.EscapeDataString(JsonSerializer.Serialize(new[] { gameVersion }));
-            if (type == "mod")
-                versionsUrl += "&loaders=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loader }));
-            using var versionsResponse = await Http.GetAsync(versionsUrl);
-            versionsResponse.EnsureSuccessStatusCode();
-            using var versionsDoc = JsonDocument.Parse(await versionsResponse.Content.ReadAsStringAsync());
-            var versions = versionsDoc.RootElement.EnumerateArray().ToList();
-            if (versions.Count == 0)
-                throw new InvalidOperationException($"Brak wersji zgodnej z Minecraft {gameVersion}" + (type == "mod" ? $" i loaderem {loader}." : "."));
-            var selectedVersion = versions[0];
-            var files = selectedVersion.GetProperty("files").EnumerateArray().ToList();
-            var file = files.FirstOrDefault(f => f.TryGetProperty("primary", out var primary) && primary.GetBoolean());
-            if (file.ValueKind == JsonValueKind.Undefined) file = files.FirstOrDefault();
-            if (file.ValueKind == JsonValueKind.Undefined) throw new InvalidOperationException("Projekt nie ma pliku do pobrania.");
-            var fileName = Path.GetFileName(file.GetProperty("filename").GetString() ?? "mod-download");
-            var downloadUrl = file.GetProperty("url").GetString() ?? throw new InvalidOperationException("Brak adresu pliku.");
             var targetFolder = type switch
             {
                 "resourcepack" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "resourcepacks"),
@@ -227,16 +211,11 @@ internal sealed class LauncherForm : Form
                 _ => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "mods")
             };
             Directory.CreateDirectory(targetFolder);
-            var targetPath = Path.Combine(targetFolder, fileName);
-            _catalogStatus.Text = "Pobieram " + fileName + "…";
-            using var download = await Http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
-            download.EnsureSuccessStatusCode();
-            await using (var source = await download.Content.ReadAsStreamAsync())
-            await using (var destination = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                await source.CopyToAsync(destination);
-            _catalogStatus.Text = "Zainstalowano: " + fileName + " → " + targetFolder;
-            MessageBox.Show("Gotowe! Plik został pobrany do folderu:\n" + targetFolder +
-                (type == "mod" ? "\n\nPamiętaj: musisz mieć zainstalowany loader " + loader + " dla wersji " + gameVersion + "." : ""),
+
+            var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await InstallProjectFilesAsync(project.Id, type, gameVersion, loader, targetFolder, installed);
+            _catalogStatus.Text = $"Zainstalowano {installed.Count} plik(ów) w: {targetFolder}";
+            MessageBox.Show($"Pobrano {installed.Count} plik(ów) do folderu:\n{targetFolder}\n\nWażne: mody wymagają odpowiedniego loadera. REXORX MAXX nie instaluje jeszcze automatycznie Fabric / Forge / NeoForge ani Iris.",
                 "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
@@ -244,7 +223,79 @@ internal sealed class LauncherForm : Form
             _catalogStatus.Text = "Nie udało się zainstalować projektu.";
             MessageBox.Show(ex.Message, "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-        finally { _installProgress.Visible = false; _installButton.Enabled = _results.SelectedRows.Count > 0; }
+        finally
+        {
+            _installProgress.Visible = false;
+            _installButton.Enabled = _results.SelectedRows.Count > 0;
+        }
+    }
+
+    private async Task InstallProjectFilesAsync(string projectId, string projectType, string gameVersion,
+        string loader, string targetFolder, HashSet<string> installed)
+    {
+        if (installed.Contains(projectId)) return;
+        if (installed.Count >= 30) throw new InvalidOperationException("Projekt ma zbyt wiele zależności (limit bezpieczeństwa: 30).");
+
+        var versionsUrl = Api + "/project/" + Uri.EscapeDataString(projectId) + "/version?game_versions=" +
+            Uri.EscapeDataString(JsonSerializer.Serialize(new[] { gameVersion }));
+        if (projectType == "mod")
+            versionsUrl += "&loaders=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loader }));
+
+        using var versionsResponse = await Http.GetAsync(versionsUrl);
+        versionsResponse.EnsureSuccessStatusCode();
+        using var versionsDoc = JsonDocument.Parse(await versionsResponse.Content.ReadAsStringAsync());
+        var versions = versionsDoc.RootElement.EnumerateArray().ToList();
+        if (versions.Count == 0)
+            throw new InvalidOperationException($"Brak wersji zgodnej z Minecraft {gameVersion}" +
+                (projectType == "mod" ? $" i loaderem {loader}." : "."));
+
+        var selectedVersion = versions[0];
+        var dependencies = new List<string>();
+        if (projectType == "mod" && selectedVersion.TryGetProperty("dependencies", out var deps))
+        {
+            foreach (var dep in deps.EnumerateArray())
+            {
+                var required = dep.TryGetProperty("dependency_type", out var dt) && dt.GetString() == "required";
+                if (required && dep.TryGetProperty("project_id", out var pid) && pid.ValueKind == JsonValueKind.String)
+                    dependencies.Add(pid.GetString()!);
+            }
+        }
+
+        foreach (var dependencyId in dependencies)
+        {
+            _catalogStatus.Text = "Instaluję wymaganą zależność: " + dependencyId;
+            await InstallProjectFilesAsync(dependencyId, "mod", gameVersion, loader, targetFolder, installed);
+        }
+
+        var files = selectedVersion.GetProperty("files").EnumerateArray().ToList();
+        var file = files.FirstOrDefault(f => f.TryGetProperty("primary", out var primary) && primary.GetBoolean());
+        if (file.ValueKind == JsonValueKind.Undefined) file = files.FirstOrDefault();
+        if (file.ValueKind == JsonValueKind.Undefined) throw new InvalidOperationException("Projekt nie ma pliku do pobrania.");
+
+        var fileName = Path.GetFileName(file.GetProperty("filename").GetString() ?? "mod-download");
+        if (string.IsNullOrWhiteSpace(fileName) || fileName == "." || fileName == "..")
+            throw new InvalidOperationException("Nieprawidłowa nazwa pliku z katalogu.");
+        var downloadUrl = file.GetProperty("url").GetString() ?? throw new InvalidOperationException("Brak adresu pliku.");
+        if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("Katalog zwrócił nieprawidłowy adres pobierania.");
+
+        var targetPath = Path.Combine(targetFolder, fileName);
+        _catalogStatus.Text = "Pobieram " + fileName + "…";
+        using var download = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+        download.EnsureSuccessStatusCode();
+        var temporaryPath = targetPath + ".download";
+        try
+        {
+            await using (var source = await download.Content.ReadAsStreamAsync())
+            await using (var destination = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                await source.CopyToAsync(destination);
+            File.Move(temporaryPath, targetPath, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
+        installed.Add(projectId);
     }
 
     private async Task LaunchAsync()
