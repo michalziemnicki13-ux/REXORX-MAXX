@@ -68,6 +68,10 @@ internal sealed partial class LauncherForm
             case "refreshState":
                 await SendDesktopStateAsync();
                 break;
+            case "refreshInstalled":
+                RefreshInstalledFiles();
+                await SendDesktopStatusAsync(_installedFilesStatus.Text);
+                break;
             case "launch":
                 await SendDesktopStatusAsync("Uruchamiam Minecraft…");
                 await LaunchAsync();
@@ -155,7 +159,7 @@ internal sealed partial class LauncherForm
 
         SetSelection(_version, Read("version"));
         _type.SelectedIndex = type == "resourcepack" ? 1 : type == "shader" ? 2 : 0;
-        if (type == "mod") SetSelection(_loader, Read("loader"));
+        if (type == "mod") SetSelectionByText(_loader, Read("loader"));
         _items.Clear();
         _results.Rows.Clear();
         var item = new ProjectItem(id, Read("title") is { Length: > 0 } title ? title : id, Read("description"), root.TryGetProperty("downloads", out var d) && d.TryGetInt32(out var count) ? count : 0);
@@ -182,7 +186,8 @@ internal sealed partial class LauncherForm
             activeProfile = _installedProfilePicker.SelectedItem?.ToString() ?? "",
             versions = _version.Items.Cast<object>().Select(x => x.ToString()).ToArray(),
             installerVersions = _installerVersion.Items.Cast<object>().Select(x => x.ToString()).ToArray(),
-            ram = (int)_ram.Value
+            ram = (int)_ram.Value,
+            gameVersion = _version.SelectedItem?.ToString() ?? ""
         });
     }
 
@@ -218,4 +223,27 @@ internal sealed partial class LauncherForm
 
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    protected override void WndProc(ref Message message)
+    {
+        base.WndProc(ref message);
+        if (message.Msg != 0x0084 || (int)message.Result != 1 || WindowState == FormWindowState.Maximized)
+            return;
+
+        var point = PointToClient(Cursor.Position);
+        const int edge = 8;
+        var left = point.X <= edge;
+        var right = point.X >= ClientSize.Width - edge;
+        var top = point.Y <= edge;
+        var bottom = point.Y >= ClientSize.Height - edge;
+
+        if (top && left) message.Result = (IntPtr)13;
+        else if (top && right) message.Result = (IntPtr)14;
+        else if (bottom && left) message.Result = (IntPtr)16;
+        else if (bottom && right) message.Result = (IntPtr)17;
+        else if (left) message.Result = (IntPtr)10;
+        else if (right) message.Result = (IntPtr)11;
+        else if (top) message.Result = (IntPtr)12;
+        else if (bottom) message.Result = (IntPtr)15;
+    }
 }
