@@ -41,9 +41,11 @@ internal sealed partial class LauncherForm
                 e.Handled = true;
                 OpenExternalUrl(e.Uri);
             };
-            var page = Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html");
+            var assetsFolder = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+            var page = Path.Combine(assetsFolder, "index.html");
             if (!File.Exists(page)) throw new FileNotFoundException("Brakuje plików interfejsu wwwroot.", page);
-            core.Navigate(new Uri(page).AbsoluteUri);
+            core.SetVirtualHostNameToFolderMapping("rexorx.local", assetsFolder, CoreWebView2HostResourceAccessKind.Allow);
+            core.Navigate("https://rexorx.local/index.html");
         }
         catch (Exception ex)
         {
