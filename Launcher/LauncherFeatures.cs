@@ -8,7 +8,6 @@ using CmlLib.Core.Auth;
 using CmlLib.Core.Auth.Microsoft;
 using CmlLib.Core.Auth.Microsoft.Sessions;
 using CmlLib.Core.Installer.Forge;
-using CmlLib.Core.Installer.NeoForge;
 using CmlLib.Core.ModLoaders.FabricMC;
 using CmlLib.Core.ModLoaders.QuiltMC;
 using HtmlAgilityPack;
@@ -598,7 +597,7 @@ internal sealed partial class LauncherForm
 
                 case "NeoForge":
                     var neoForge = new NeoForgeInstaller(launcher);
-                    launchVersion = await neoForge.Install(gameVersion, new NeoForgeInstallOptions());
+                    launchVersion = await neoForge.Install(gameVersion, new ForgeInstallOptions());
                     break;
 
                 default:
@@ -646,7 +645,7 @@ internal sealed partial class LauncherForm
             using var response = await Http.GetAsync("https://optifine.net/downloads");
             response.EnsureSuccessStatusCode();
             var html = await response.Content.ReadAsStringAsync();
-            var document = new HtmlDocument();
+            var document = new HtmlAgilityPack.HtmlDocument();
             document.LoadHtml(html);
 
             var content = document.DocumentNode.SelectSingleNode("//td[contains(@class,'content')]");
@@ -734,7 +733,7 @@ internal sealed partial class LauncherForm
         Directory.CreateDirectory(downloadDirectory);
         var jarPath = Path.Combine(downloadDirectory, choice.FileName);
         _installerStatus.Text = "Pobieram oficjalny instalator " + choice.Display + "…";
-        using (var response = await Http.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead))
+        using (var response = await Http.GetAsync(downloadUri.AbsoluteUri, HttpCompletionOption.ResponseHeadersRead))
         {
             response.EnsureSuccessStatusCode();
             var finalUri = response.RequestMessage?.RequestUri;
