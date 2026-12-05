@@ -100,7 +100,7 @@ internal sealed class LauncherForm : Form
             launcher.FileProgressChanged += (_, e) =>
             {
                 if (IsDisposed) return;
-                BeginInvoke(() => _status.Text = $"Pobieranie: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})");
+                BeginInvoke(new Action(() => _status.Text = $"Pobieranie: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})"));
             };
 
             var version = _version.SelectedItem?.ToString() ?? "1.21.11";
