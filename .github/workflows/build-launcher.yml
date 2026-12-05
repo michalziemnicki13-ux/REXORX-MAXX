@@ -1,0 +1,23 @@
+name: Build REXORX MAXX
+on:
+  push:
+    paths:
+      - "Launcher/**"
+      - ".github/workflows/build-launcher.yml"
+  pull_request:
+    paths:
+      - "Launcher/**"
+      - ".github/workflows/build-launcher.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore Launcher/REXORX.MAXX.csproj
+      - name: Build
+        run: dotnet build Launcher/REXORX.MAXX.csproj --configuration Release --no-restore
