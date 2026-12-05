@@ -243,6 +243,7 @@ internal sealed partial class LauncherForm
         {
             _launcherSettings = new LauncherSettings();
         }
+        _ram.Value = Math.Clamp(_launcherSettings.RamGb, (int)_ram.Minimum, (int)_ram.Maximum);
     }
 
     private void SaveLauncherSettings()
@@ -904,6 +905,7 @@ internal sealed partial class LauncherForm
         public List<string> LocalAccounts { get; set; } = new();
         public string? ActiveAccountKey { get; set; }
         public string ActiveInstanceKey { get; set; } = "default";
+        public int RamGb { get; set; } = 4;
         public Dictionary<string, string> ActiveLaunchProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 }
