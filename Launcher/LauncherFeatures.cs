@@ -27,6 +27,7 @@ internal sealed partial class LauncherForm
     private readonly ComboBox _installedProfilePicker = new() { Width = 310, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Button _refreshProfilesButton = new() { Text = "Odśwież", Width = 90, Height = 30 };
 
+    private readonly ComboBox _installerVersion = new() { Width = 170, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _loaderInstallerPicker = new() { Width = 220, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _optifinePicker = new() { Width = 500, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Button _installLoaderButton = new() { Text = "Zainstaluj wybrany instalator", Width = 250, Height = 42 };
@@ -134,7 +135,9 @@ internal sealed partial class LauncherForm
             Location = new Point(34, 78)
         };
         var versionLabel = MakeLabel("Wersja Minecraft", 36, 130);
-        _version.Location = new Point(36, 156);
+        _installerVersion.Location = new Point(36, 156);
+        _installerVersion.Items.Add("Ładowanie wersji…");
+        _installerVersion.SelectedIndex = 0;
         var loaderLabel = MakeLabel("Rodzaj instalatora", 250, 130);
         _loaderInstallerPicker.Items.AddRange(new object[]
         {
@@ -166,7 +169,7 @@ internal sealed partial class LauncherForm
         };
         tab.Controls.AddRange(new Control[]
         {
-            title, subtitle, versionLabel, loaderLabel, _loaderInstallerPicker,
+            title, subtitle, versionLabel, _installerVersion, loaderLabel, _loaderInstallerPicker,
             _refreshOptifineButton, _optifinePicker, _installLoaderButton,
             _installerProgress, _installerStatus, note
         });
@@ -548,7 +551,7 @@ internal sealed partial class LauncherForm
     private async Task InstallSelectedLoaderAsync()
     {
         if (_busy) return;
-        var gameVersion = _version.SelectedItem?.ToString();
+        var gameVersion = _installerVersion.SelectedItem?.ToString();
         if (string.IsNullOrWhiteSpace(gameVersion))
         {
             _installerStatus.Text = "Najpierw pobierz listę wersji Minecraft.";
