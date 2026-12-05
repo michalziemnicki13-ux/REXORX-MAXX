@@ -41,28 +41,47 @@ internal sealed class LauncherForm : Form
     public LauncherForm()
     {
         Text = "REXORX MAXX";
-        Width = 1000;
-        Height = 700;
-        MinimumSize = new Size(800, 560);
+        Width = 1240;
+        Height = 820;
+        MinimumSize = new Size(980, 650);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(13, 14, 23);
+        BackColor = Color.FromArgb(9, 10, 16);
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9.5f);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
-        var catalogTab = new TabPage("Katalog Modrinth") { BackColor = Color.FromArgb(13, 14, 23), ForeColor = Color.White };
-        var playTab = new TabPage("Minecraft") { BackColor = Color.FromArgb(13, 14, 23), ForeColor = Color.White };
+        var sidebar = new Panel { Dock = DockStyle.Left, Width = 224, BackColor = Color.FromArgb(17, 19, 29), Padding = new Padding(14, 18, 14, 14) };
+        var brand = new Label { Text = "R  REXORX\\n    MAXX", Dock = DockStyle.Top, Height = 92, ForeColor = Color.FromArgb(177, 75, 255), Font = new Font("Segoe UI", 22, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+        var tagline = new Label { Text = "PLAY. MOD. ENJOY.", Dock = DockStyle.Top, Height = 30, ForeColor = Color.FromArgb(155, 157, 177), Font = new Font("Segoe UI", 8, FontStyle.Bold), TextAlign = ContentAlignment.TopCenter };
+        var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 210, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, 20, 0, 0) };
+        var tabs = new TabControl { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed, ItemSize = new Size(1, 1), SizeMode = TabSizeMode.Fixed };
+        var catalogTab = new TabPage("Katalog Modrinth") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var playTab = new TabPage("Minecraft") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
         tabs.TabPages.Add(catalogTab);
         tabs.TabPages.Add(playTab);
+        Button MakeNav(string caption, int index, bool selected = false)
+        {
+            var button = new Button { Text = caption, Width = 190, Height = 48, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(15, 0, 0, 0), FlatStyle = FlatStyle.Flat, BackColor = selected ? Color.FromArgb(77, 24, 132) : Color.FromArgb(17, 19, 29), ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Margin = new Padding(0, 5, 0, 5), Cursor = Cursors.Hand };
+            button.FlatAppearance.BorderSize = 0;
+            button.Click += (_, _) => { tabs.SelectedIndex = index; foreach (Control c in navPanel.Controls) if (c is Button b) b.BackColor = Color.FromArgb(17, 19, 29); button.BackColor = Color.FromArgb(77, 24, 132); };
+            return button;
+        }
+        navPanel.Controls.Add(MakeNav("⌕   Katalog Modrinth", 0, true));
+        navPanel.Controls.Add(MakeNav("▶   Minecraft", 1));
+        var versionLabel = new Label { Text = "REXORX MAXX  •  v0.1", Dock = DockStyle.Bottom, Height = 34, ForeColor = Color.FromArgb(125, 127, 147), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 8) };
+        sidebar.Controls.Add(navPanel);
+        sidebar.Controls.Add(tagline);
+        sidebar.Controls.Add(brand);
+        sidebar.Controls.Add(versionLabel);
         Controls.Add(tabs);
+        Controls.Add(sidebar);
         BuildCatalogTab(catalogTab);
         BuildPlayTab(playTab);
     }
 
     private void BuildCatalogTab(TabPage tab)
     {
-        var title = new Label { Text = "REXORX MAXX  /  KATALOG MODRINTH", Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = Color.FromArgb(181, 91, 255), AutoSize = true, Location = new Point(22, 18) };
-        var subtitle = new Label { Text = "Wyszukuj projekty i instaluj je bezpośrednio do folderu Minecrafta.", ForeColor = Color.Gainsboro, AutoSize = true, Location = new Point(25, 58) };
+        var title = new Label { Text = "Odkrywaj modyfikacje", Font = new Font("Segoe UI", 25, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(28, 24) };
+        var subtitle = new Label { Text = "Znajdź mody, paczki zasobów i shadery z katalogu Modrinth.", ForeColor = Color.FromArgb(165, 167, 185), AutoSize = true, Location = new Point(31, 69) };
         _search.Location = new Point(25, 105);
         _type.Items.AddRange(new object[] { "Mody", "Paczki zasobów", "Shadery" });
         _type.SelectedIndex = 0;
@@ -88,7 +107,7 @@ internal sealed class LauncherForm : Form
         _results.EnableHeadersVisualStyles = false;
         _results.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(45, 28, 67);
         _results.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        _results.DefaultCellStyle.BackColor = Color.FromArgb(23, 25, 38);
+        _results.DefaultCellStyle.BackColor = Color.FromArgb(21, 23, 34);
         _results.DefaultCellStyle.ForeColor = Color.White;
         _results.DefaultCellStyle.SelectionBackColor = Color.FromArgb(85, 35, 130);
         _results.DefaultCellStyle.SelectionForeColor = Color.White;
@@ -124,8 +143,8 @@ internal sealed class LauncherForm : Form
 
     private void BuildPlayTab(TabPage tab)
     {
-        var title = new Label { Text = "URUCHOM MINECRAFT", Font = new Font("Segoe UI", 24, FontStyle.Bold), ForeColor = Color.FromArgb(181, 91, 255), AutoSize = true, Location = new Point(30, 30) };
-        var subtitle = new Label { Text = "REXORX MAXX pobierze brakujące pliki gry przy pierwszym uruchomieniu.", ForeColor = Color.Gainsboro, AutoSize = true, Location = new Point(34, 78) };
+        var title = new Label { Text = "Twój Minecraft", Font = new Font("Segoe UI", 27, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(30, 30) };
+        var subtitle = new Label { Text = "Wybierz wersję, ustaw pamięć i uruchom grę.", ForeColor = Color.FromArgb(165, 167, 185), AutoSize = true, Location = new Point(34, 82) };
         var nameLabel = MakeLabel("Nazwa gracza (konto offline)", 36, 140);
         _username.Location = new Point(36, 168);
         _version.Items.Add("Ładowanie wersji...");
