@@ -1,13 +1,15 @@
-name: Build REXORX MAXX Windows EXE
+name: Build REXORX MAXX Windows Installer
 
 on:
   push:
     paths:
       - "Launcher/**"
+      - "Installer/**"
       - ".github/workflows/build-launcher.yml"
   pull_request:
     paths:
       - "Launcher/**"
+      - "Installer/**"
       - ".github/workflows/build-launcher.yml"
   workflow_dispatch:
 
@@ -15,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +30,7 @@ jobs:
       - name: Restore
         run: dotnet restore Launcher/REXORX.MAXX.csproj
 
-      - name: Publish standalone Windows EXE
+      - name: Publish launcher files
         run: >-
           dotnet publish Launcher/REXORX.MAXX.csproj
           --configuration Release
@@ -40,18 +42,29 @@ jobs:
           -p:DebugSymbols=false
           --output Launcher/publish
 
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build real Windows setup EXE
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "Nie znaleziono kompilatora Inno Setup." }
+          & $compiler "Installer/REXORX-MAXX-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Kompilacja instalatora nie powiodła się." }
+          if (!(Test-Path "release/REXORX-MAXX-Setup.exe")) { throw "Brak gotowego instalatora." }
+
       - name: Create SHA256 checksum
         shell: pwsh
         run: |
-          $exe = "Launcher/publish/REXORX-MAXX.exe"
-          if (!(Test-Path $exe)) { throw "Nie znaleziono pliku EXE: $exe" }
-          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
-          "$hash  REXORX-MAXX.exe" | Out-File "Launcher/publish/SHA256SUMS.txt" -Encoding ascii
+          $setup = "release/REXORX-MAXX-Setup.exe"
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          "$hash  REXORX-MAXX-Setup.exe" | Out-File "release/SHA256SUMS.txt" -Encoding ascii
 
-      - name: Upload Windows installer package
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: REXORX-MAXX-Windows-x64
-          path: Launcher/publish/*
+          name: REXORX-MAXX-Setup-Windows-x64
+          path: release/*
           if-no-files-found: error
           retention-days: 30
