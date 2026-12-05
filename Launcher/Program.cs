@@ -45,6 +45,7 @@ internal sealed partial class LauncherForm : Form
         Height = 820;
         MinimumSize = new Size(980, 650);
         StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.Sizable;
         BackColor = Color.FromArgb(9, 10, 16);
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9.5f);
@@ -101,6 +102,7 @@ internal sealed partial class LauncherForm : Form
         BuildAccountControls(accountsTab);
         BuildInstallerTab(installersTab);
         BuildInstalledFilesTab(installedFilesTab);
+        InitializeDesktopShell();
     }
 
     private void BuildCatalogTab(TabPage tab)
