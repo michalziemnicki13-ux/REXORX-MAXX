@@ -1,30 +1,23 @@
-# REXORX MAXX — moduł uruchamiania Minecrafta
+# REXORX MAXX — launcher Minecrafta i instalator Windows
 
-## Pobieranie EXE na Windows
+## Pobieranie instalatora Windows
 
-Gotowy plik programu jest budowany automatycznie przez GitHub Actions.
+GitHub Actions buduje prawdziwy instalator EXE na Windows 10/11 64-bit.
 
 1. Otwórz zakładkę **Actions** w repozytorium.
-2. Wybierz ostatnie zakończone powodzeniem zadanie **Build REXORX MAXX Windows EXE**.
-3. W sekcji **Artifacts** pobierz `REXORX-MAXX-Windows-x64`.
-4. Rozpakuj ZIP i uruchom `REXORX-MAXX.exe`.
+2. Wybierz najnowsze zadanie **Build REXORX MAXX Windows Installer** zakończone statusem Success.
+3. W sekcji **Artifacts** pobierz `REXORX-MAXX-Setup-Windows-x64`.
+4. Rozpakuj ZIP i uruchom `REXORX-MAXX-Setup.exe`.
+5. Przejdź przez kreator, wybierz opcje i kliknij instalację.
 
-Paczka jest samodzielna i zawiera środowisko .NET potrzebne do uruchomienia. Jest przeznaczona dla Windows 10/11 64-bit. GitHub przechowuje artefakt przez 30 dni. Na tym etapie jest to plik EXE launchera, a nie podpisany certyfikatem instalator MSI.
+Instalator tworzy folder programu w Program Files, wpis odinstalowania w Windows oraz skróty w menu Start i opcjonalnie na pulpicie. Po instalacji można zaznaczyć uruchomienie launchera. Paczka zawiera samodzielny program i nie wymaga osobnego instalowania .NET.
 
-Jeżeli kompilacja nie zakończy się powodzeniem albo artefakt nie będzie widoczny, plik EXE nie jest jeszcze gotowy do pobrania. Nie pobieraj rzekomych wydań z nieoficjalnych stron.
+## Ważne: obecny etap
 
-## Uruchomienie z kodu źródłowego
+To jest rzeczywisty instalator Windows z kreatorem Inno Setup, ale jego standardowe okno nie jest jeszcze wierną kopią zaprojektowanego czarno-fioletowego ekranu. Wygląd instalatora będzie dalej dopracowywany. Sam launcher po instalacji nadal jest wczesną wersją testową.
 
-Wymagany jest Windows 10/11 64-bit oraz .NET 8 SDK. W folderze Launcher uruchom `URUCHOM-REXORX-MAXX.bat` albo wykonaj `dotnet run`.
-
-Przy pierwszym uruchomieniu CmlLib pobierze pliki wybranej wersji Minecrafta i wymagane biblioteki.
-
-## Ważne ograniczenia obecnej wersji
-
-Ten pierwszy moduł używa sesji offline i służy do testowania uruchamiania gry oraz świata jednoosobowego. Nie loguje do konta Microsoft i nie zapewnia dostępu do serwerów wymagających autoryzacji premium. Logowanie Microsoft będzie osobnym etapem. Nie wpisuj tu hasła do konta Microsoft.
-
-Katalog Modrinth w interfejsie WWW jest osobnym modułem. Automatyczne instalowanie projektów Modrinth do profilu gry będzie dodane w kolejnym etapie.
+Obecny moduł uruchamiania używa sesji offline i służy do testowania uruchamiania Minecrafta oraz świata jednoosobowego. Nie loguje do konta Microsoft i nie zapewnia dostępu do serwerów wymagających autoryzacji premium. Nie wpisuj tu hasła do konta Microsoft. Logowanie Microsoft i pełna integracja instalacji projektów Modrinth do profili gry pozostają do wykonania.
 
 ## Bezpieczeństwo
 
-Nie wyłączaj antywirusa i nie dodawaj pliku do wyjątków tylko po to, aby go uruchomić. Nowe, niepodpisane pliki EXE mogą wywoływać ostrzeżenia reputacyjne. Plik SHA256SUMS.txt w paczce pozwala sprawdzić, czy pobrany EXE ma oczekiwaną sumę kontrolną. Sam hash nie jest certyfikatem ani gwarancją bezpieczeństwa.
+Nie wyłączaj antywirusa i nie dodawaj pliku do wyjątków tylko po to, aby go uruchomić. Nowe, niepodpisane pliki EXE mogą wywoływać ostrzeżenia reputacyjne. Plik SHA256SUMS.txt pozwala sprawdzić sumę pobranego instalatora, ale sam hash nie jest certyfikatem ani gwarancją bezpieczeństwa.
