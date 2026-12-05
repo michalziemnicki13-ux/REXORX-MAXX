@@ -5,6 +5,9 @@ on:
     paths:
       - "Launcher/**"
       - "Installer/**"
+      - "index.html"
+      - "styles.css"
+      - "app.js"
       - ".github/workflows/build-launcher.yml"
   pull_request:
     paths:
