@@ -4,7 +4,7 @@
 #define MyAppExeName "REXORX-MAXX.exe"
 
 [Setup]
-AppId={{B1E2A74D-6F8C-4D25-9A13-REXORXMAXX01}
+AppId={{B1E2A74D-6F8C-4D25-9A13-8E0F0A220001}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
