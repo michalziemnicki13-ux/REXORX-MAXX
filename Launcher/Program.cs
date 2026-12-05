@@ -390,7 +390,7 @@ internal sealed partial class LauncherForm : Form
 
             var versions = doc.RootElement.GetProperty("versions")
                 .EnumerateArray()
-                .Where(v => v.GetProperty("type").GetString() == "release")
+                .Where(v => v.GetProperty("type").GetString() is "release" or "snapshot" or "old_beta" or "old_alpha")
                 .Select(v => v.GetProperty("id").GetString())
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .ToList();
@@ -399,8 +399,14 @@ internal sealed partial class LauncherForm : Form
             foreach (var version in versions)
                 _version.Items.Add(version);
 
+            _installerVersion.Items.Clear();
+            foreach (var version in versions)
+                _installerVersion.Items.Add(version);
+
             if (_version.Items.Count > 0)
                 _version.SelectedIndex = 0;
+            if (_installerVersion.Items.Count > 0)
+                _installerVersion.SelectedIndex = 0;
             else
                 _launchStatus.Text = "Nie znaleziono wersji Minecrafta.";
         }
@@ -409,6 +415,9 @@ internal sealed partial class LauncherForm : Form
             _version.Items.Clear();
             _version.Items.AddRange(new object[] { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" });
             _version.SelectedIndex = 0;
+            _installerVersion.Items.Clear();
+            _installerVersion.Items.AddRange(new object[] { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" });
+            _installerVersion.SelectedIndex = 0;
             _launchStatus.Text = "Nie udało się pobrać listy wersji. Używam listy awaryjnej: " + ex.Message;
         }
         finally
