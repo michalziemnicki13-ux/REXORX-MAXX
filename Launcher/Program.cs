@@ -17,7 +17,7 @@ internal static class Program
     }
 }
 
-internal sealed class LauncherForm : Form
+internal sealed partial class LauncherForm : Form
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(45) };
     private const string Api = "https://api.modrinth.com/v2";
@@ -57,9 +57,15 @@ internal sealed class LauncherForm : Form
         var catalogTab = new TabPage("Katalog") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
         var playTab = new TabPage("Minecraft Java") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
         var horizonTab = new TabPage("Minecraft Horizon (Rust)") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var accountsTab = new TabPage("Konta i profile") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var installersTab = new TabPage("Instalatory") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var installedFilesTab = new TabPage("Zainstalowane dodatki") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
         tabs.TabPages.Add(catalogTab);
         tabs.TabPages.Add(playTab);
         tabs.TabPages.Add(horizonTab);
+        tabs.TabPages.Add(accountsTab);
+        tabs.TabPages.Add(installersTab);
+        tabs.TabPages.Add(installedFilesTab);
         Button MakeNav(string caption, int index, bool selected = false)
         {
             var button = new Button { Text = caption, Width = 190, Height = 48, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(15, 0, 0, 0), FlatStyle = FlatStyle.Flat, BackColor = selected ? Color.FromArgb(77, 24, 132) : Color.FromArgb(17, 19, 29), ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Margin = new Padding(0, 5, 0, 5), Cursor = Cursors.Hand };
@@ -79,6 +85,9 @@ internal sealed class LauncherForm : Form
         navPanel.Controls.Add(MakeCatalogNav("✧   Shadery", 2));
         navPanel.Controls.Add(MakeNav("▶   Minecraft Java", 1));
         navPanel.Controls.Add(MakeNav("✦   Horizon (Rust)", 2));
+        navPanel.Controls.Add(MakeNav("◉   Konta i profile", 3));
+        navPanel.Controls.Add(MakeNav("⚙   Instalatory", 4));
+        navPanel.Controls.Add(MakeNav("▣   Zainstalowane", 5));
         var versionLabel = new Label { Text = "REXORX MAXX  •  v0.1", Dock = DockStyle.Bottom, Height = 34, ForeColor = Color.FromArgb(125, 127, 147), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 8) };
         sidebar.Controls.Add(navPanel);
         sidebar.Controls.Add(tagline);
@@ -89,6 +98,9 @@ internal sealed class LauncherForm : Form
         BuildCatalogTab(catalogTab);
         BuildPlayTab(playTab);
         BuildHorizonTab(horizonTab);
+        BuildAccountControls(accountsTab);
+        BuildInstallerTab(installersTab);
+        BuildInstalledFilesTab(installedFilesTab);
     }
 
     private void BuildCatalogTab(TabPage tab)
@@ -158,8 +170,7 @@ internal sealed class LauncherForm : Form
     {
         var title = new Label { Text = "Twój Minecraft", Font = new Font("Segoe UI", 27, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(30, 30) };
         var subtitle = new Label { Text = "Wybierz wersję, ustaw pamięć i uruchom grę.", ForeColor = Color.FromArgb(165, 167, 185), AutoSize = true, Location = new Point(34, 82) };
-        var nameLabel = MakeLabel("Nazwa gracza (konto offline)", 36, 140);
-        _username.Location = new Point(36, 168);
+        var accountNote = MakeLabel("Aktywne konto i przełączanie kont znajdziesz w zakładce „Konta i profile”.", 36, 140);
         _version.Items.Add("Ładowanie wersji...");
         _version.SelectedIndex = 0;
         _ = LoadMinecraftVersionsAsync();
@@ -179,8 +190,8 @@ internal sealed class LauncherForm : Form
         _launchProgress.MarqueeAnimationSpeed = 25;
         _launchStatus.Location = new Point(36, 405);
         _launchStatus.ForeColor = Color.LightGray;
-        var note = new Label { Text = "Info: ten testowy moduł używa konta offline. Logowanie Microsoft i instalacja loaderów (Fabric / Forge / NeoForge) zostaną dodane osobno.", ForeColor = Color.FromArgb(170, 170, 190), MaximumSize = new Size(750, 0), AutoSize = true, Location = new Point(36, 455) };
-        tab.Controls.AddRange(new Control[] { title, subtitle, nameLabel, _username, versionLabel, _version, ramLabel, _ram, _play, _launchProgress, _launchStatus, note });
+        var note = new Label { Text = "Wybierz zapisane konto i profil gry w zakładce „Konta i profile”. Instalatory Fabric, Forge, NeoForge, Quilt i OptiFine są dostępne w zakładce „Instalatory”.", ForeColor = Color.FromArgb(170, 170, 190), MaximumSize = new Size(750, 0), AutoSize = true, Location = new Point(36, 455) };
+        tab.Controls.AddRange(new Control[] { title, subtitle, accountNote, versionLabel, _version, ramLabel, _ram, _play, _launchProgress, _launchStatus, note });
     }
 
     private Label? _horizonStatusLabel;
@@ -420,7 +431,7 @@ internal sealed class LauncherForm : Form
         _installButton.Enabled = false;
         try
         {
-            var type = _type.SelectedIndex switch { 1 => "resourcepack", 2 => "shader", _ => "mod" };
+            var type = _type.SelectedIndex switch { 1 => "resourcepack", 2 => "shader", 3 => "modpack", _ => "mod" };
             var facets = new List<string[]> { new[] { "project_type:" + type } };
             if (type == "mod") facets.Add(new[] { "categories:" + _loader.Text.ToLowerInvariant() });
             var url = Api + "/search?query=" + Uri.EscapeDataString(query) +
@@ -462,16 +473,16 @@ internal sealed class LauncherForm : Form
             var loader = _loader.Text.ToLowerInvariant();
             var targetFolder = type switch
             {
-                "resourcepack" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "resourcepacks"),
-                "shader" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "shaderpacks"),
-                _ => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "mods")
+                "resourcepack" => Path.Combine(CurrentGameDirectory, "resourcepacks"),
+                "shader" => Path.Combine(CurrentGameDirectory, "shaderpacks"),
+                _ => Path.Combine(CurrentGameDirectory, "mods")
             };
             Directory.CreateDirectory(targetFolder);
 
             var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             await InstallProjectFilesAsync(project.Id, type, gameVersion, loader, targetFolder, installed);
             _catalogStatus.Text = $"Zainstalowano {installed.Count} plik(ów) w: {targetFolder}";
-            MessageBox.Show($"Pobrano {installed.Count} plik(ów) do folderu:\n{targetFolder}\n\nWażne: mody wymagają odpowiedniego loadera. REXORX MAXX nie instaluje jeszcze automatycznie Fabric / Forge / NeoForge ani Iris.",
+            MessageBox.Show($"Pobrano {installed.Count} plik(ów) do folderu:\n{targetFolder}\n\nMody wymagają pasującego loadera. Wybierz profil z takim loaderem na ekranie Minecraft.",
                 "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
@@ -557,40 +568,54 @@ internal sealed class LauncherForm : Form
     private async Task LaunchAsync()
     {
         if (_busy) return;
-        var username = _username.Text.Trim();
-        if (username.Length is < 3 or > 16 || username.Any(c => !char.IsLetterOrDigit(c) && c != '_'))
-        {
-            MessageBox.Show("Wpisz nazwę składającą się z 3–16 liter, cyfr lub znaku _. ", "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-        _busy = true; _play.Enabled = false; _launchProgress.Visible = true;
+        _busy = true;
+        _play.Enabled = false;
+        _launchProgress.Visible = true;
         try
         {
-            _launchStatus.Text = "Przygotowywanie Minecrafta…";
-            var launcher = new MinecraftLauncher(new MinecraftPath());
+            _launchStatus.Text = "Sprawdzam wybrane konto…";
+            var session = await GetSelectedSessionAsync();
+            var gamePath = new MinecraftPath(CurrentGameDirectory);
+            var launcher = new MinecraftLauncher(gamePath);
             launcher.FileProgressChanged += (_, e) =>
             {
                 if (IsDisposed) return;
-                BeginInvoke(new Action(() => _launchStatus.Text = $"Pobieranie: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})"));
+                BeginInvoke(new Action(() => _launchStatus.Text =
+                    $"Pobieranie: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})"));
             };
-            var version = _version.SelectedItem?.ToString() ?? "1.21.11";
+
+            var selectedProfile = _installedProfilePicker.SelectedItem?.ToString();
+            var version = !string.IsNullOrWhiteSpace(selectedProfile)
+                ? selectedProfile
+                : _version.SelectedItem?.ToString();
+
+            if (string.IsNullOrWhiteSpace(version) || version == "Ładowanie wersji…")
+                throw new InvalidOperationException("Wybierz wersję Minecraft albo zainstalowany profil.");
+
+            _launchStatus.Text = "Sprawdzam pliki gry…";
             await launcher.InstallAsync(version);
-            _launchStatus.Text = "Uruchamianie gry…";
+            _launchStatus.Text = "Uruchamiam " + version + "…";
             var options = new MLaunchOption
             {
-                Session = MSession.CreateOfflineSession(username),
+                Session = session,
                 MaximumRamMb = (int)_ram.Value * 1024
             };
             var process = await launcher.BuildProcessAsync(version, options);
             process.Start();
-            _launchStatus.Text = "Minecraft został uruchomiony.";
+            _launchStatus.Text = "Uruchomiono Minecraft: " + version;
         }
         catch (Exception ex)
         {
             _launchStatus.Text = "Nie udało się uruchomić Minecrafta.";
-            MessageBox.Show("Problem podczas uruchamiania:\n" + ex.Message, "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("Problem podczas uruchamiania:\n" + ex.Message,
+                "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-        finally { _launchProgress.Visible = false; _play.Enabled = true; _busy = false; }
+        finally
+        {
+            _launchProgress.Visible = false;
+            _play.Enabled = true;
+            _busy = false;
+        }
     }
 
     private sealed record ProjectItem(string Id, string Title, string Description, int Downloads);
