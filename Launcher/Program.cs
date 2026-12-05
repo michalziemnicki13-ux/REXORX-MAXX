@@ -250,6 +250,7 @@ internal sealed class LauncherForm : Form
                 (projectType == "mod" ? $" i loaderem {loader}." : "."));
 
         var selectedVersion = versions[0];
+        installed.Add(projectId); // Prevent dependency cycles from causing infinite recursion.
         var dependencies = new List<string>();
         if (projectType == "mod" && selectedVersion.TryGetProperty("dependencies", out var deps))
         {
@@ -295,7 +296,6 @@ internal sealed class LauncherForm : Form
         {
             if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
         }
-        installed.Add(projectId);
     }
 
     private async Task LaunchAsync()
