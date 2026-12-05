@@ -718,7 +718,7 @@ internal sealed partial class LauncherForm
         using var pageResponse = await Http.GetAsync(interstitialUrl);
         pageResponse.EnsureSuccessStatusCode();
         var pageHtml = await pageResponse.Content.ReadAsStringAsync();
-        var document = new HtmlDocument();
+        var document = new HtmlAgilityPack.HtmlDocument();
         document.LoadHtml(pageHtml);
         var downloadNode = document.DocumentNode.SelectSingleNode("//a[@onclick='onDownload()']");
         var href = downloadNode?.GetAttributeValue("href", null);
