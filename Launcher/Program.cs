@@ -50,7 +50,7 @@ internal sealed class LauncherForm : Form
         Font = new Font("Segoe UI", 9.5f);
 
         var sidebar = new Panel { Dock = DockStyle.Left, Width = 224, BackColor = Color.FromArgb(17, 19, 29), Padding = new Padding(14, 18, 14, 14) };
-        var brand = new Label { Text = "R  REXORX\\n    MAXX", Dock = DockStyle.Top, Height = 92, ForeColor = Color.FromArgb(177, 75, 255), Font = new Font("Segoe UI", 22, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+        var brand = new Label { Text = "R  REXORX\n    MAXX", Dock = DockStyle.Top, Height = 92, ForeColor = Color.FromArgb(177, 75, 255), Font = new Font("Segoe UI", 22, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
         var tagline = new Label { Text = "PLAY. MOD. ENJOY.", Dock = DockStyle.Top, Height = 30, ForeColor = Color.FromArgb(155, 157, 177), Font = new Font("Segoe UI", 8, FontStyle.Bold), TextAlign = ContentAlignment.TopCenter };
         var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 210, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, 20, 0, 0) };
         var tabs = new TabControl { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed, ItemSize = new Size(1, 1), SizeMode = TabSizeMode.Fixed };
