@@ -128,8 +128,9 @@ internal sealed class LauncherForm : Form
         var subtitle = new Label { Text = "REXORX MAXX pobierze brakujące pliki gry przy pierwszym uruchomieniu.", ForeColor = Color.Gainsboro, AutoSize = true, Location = new Point(34, 78) };
         var nameLabel = MakeLabel("Nazwa gracza (konto offline)", 36, 140);
         _username.Location = new Point(36, 168);
-        _version.Items.AddRange(new object[] { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" });
+        _version.Items.Add("Ładowanie wersji...");
         _version.SelectedIndex = 0;
+        _ = LoadMinecraftVersionsAsync();
         var versionLabel = MakeLabel("Wersja Minecrafta", 36, 220);
         _version.Location = new Point(36, 248);
         var ramLabel = MakeLabel("RAM (GB)", 220, 220);
@@ -148,6 +149,44 @@ internal sealed class LauncherForm : Form
         _launchStatus.ForeColor = Color.LightGray;
         var note = new Label { Text = "Info: ten testowy moduł używa konta offline. Logowanie Microsoft i instalacja loaderów (Fabric / Forge / NeoForge) zostaną dodane osobno.", ForeColor = Color.FromArgb(170, 170, 190), MaximumSize = new Size(750, 0), AutoSize = true, Location = new Point(36, 455) };
         tab.Controls.AddRange(new Control[] { title, subtitle, nameLabel, _username, versionLabel, _version, ramLabel, _ram, _play, _launchProgress, _launchStatus, note });
+    }
+
+    private async Task LoadMinecraftVersionsAsync()
+    {
+        try
+        {
+            _version.Enabled = false;
+            using var response = await Http.GetAsync("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+            var versions = doc.RootElement.GetProperty("versions")
+                .EnumerateArray()
+                .Where(v => v.GetProperty("type").GetString() == "release")
+                .Select(v => v.GetProperty("id").GetString())
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToList();
+
+            _version.Items.Clear();
+            foreach (var version in versions)
+                _version.Items.Add(version);
+
+            if (_version.Items.Count > 0)
+                _version.SelectedIndex = 0;
+            else
+                _launchStatus.Text = "Nie znaleziono wersji Minecrafta.";
+        }
+        catch (Exception ex)
+        {
+            _version.Items.Clear();
+            _version.Items.AddRange(new object[] { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" });
+            _version.SelectedIndex = 0;
+            _launchStatus.Text = "Nie udało się pobrać listy wersji. Używam listy awaryjnej: " + ex.Message;
+        }
+        finally
+        {
+            _version.Enabled = true;
+        }
     }
 
     private static Label MakeLabel(string text, int x, int y) =>
