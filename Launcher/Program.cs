@@ -54,10 +54,12 @@ internal sealed class LauncherForm : Form
         var tagline = new Label { Text = "PLAY. MOD. ENJOY.", Dock = DockStyle.Top, Height = 30, ForeColor = Color.FromArgb(155, 157, 177), Font = new Font("Segoe UI", 8, FontStyle.Bold), TextAlign = ContentAlignment.TopCenter };
         var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 330, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, 20, 0, 0) };
         var tabs = new TabControl { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed, ItemSize = new Size(1, 1), SizeMode = TabSizeMode.Fixed };
-        var catalogTab = new TabPage("Katalog Modrinth") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
-        var playTab = new TabPage("Minecraft") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var catalogTab = new TabPage("Katalog") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var playTab = new TabPage("Minecraft Java") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
+        var horizonTab = new TabPage("Minecraft Horizon (Rust)") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
         tabs.TabPages.Add(catalogTab);
         tabs.TabPages.Add(playTab);
+        tabs.TabPages.Add(horizonTab);
         Button MakeNav(string caption, int index, bool selected = false)
         {
             var button = new Button { Text = caption, Width = 190, Height = 48, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(15, 0, 0, 0), FlatStyle = FlatStyle.Flat, BackColor = selected ? Color.FromArgb(77, 24, 132) : Color.FromArgb(17, 19, 29), ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Margin = new Padding(0, 5, 0, 5), Cursor = Cursors.Hand };
@@ -75,7 +77,8 @@ internal sealed class LauncherForm : Form
         navPanel.Controls.Add(MakeCatalogNav("✣   Mody", 0));
         navPanel.Controls.Add(MakeCatalogNav("◈   Resource Packi", 1));
         navPanel.Controls.Add(MakeCatalogNav("✧   Shadery", 2));
-        navPanel.Controls.Add(MakeNav("▶   Minecraft", 1));
+        navPanel.Controls.Add(MakeNav("▶   Minecraft Java", 1));
+        navPanel.Controls.Add(MakeNav("✦   Horizon (Rust)", 2));
         var versionLabel = new Label { Text = "REXORX MAXX  •  v0.1", Dock = DockStyle.Bottom, Height = 34, ForeColor = Color.FromArgb(125, 127, 147), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 8) };
         sidebar.Controls.Add(navPanel);
         sidebar.Controls.Add(tagline);
@@ -85,6 +88,7 @@ internal sealed class LauncherForm : Form
         Controls.Add(sidebar);
         BuildCatalogTab(catalogTab);
         BuildPlayTab(playTab);
+        BuildHorizonTab(horizonTab);
     }
 
     private void BuildCatalogTab(TabPage tab)
@@ -177,6 +181,191 @@ internal sealed class LauncherForm : Form
         _launchStatus.ForeColor = Color.LightGray;
         var note = new Label { Text = "Info: ten testowy moduł używa konta offline. Logowanie Microsoft i instalacja loaderów (Fabric / Forge / NeoForge) zostaną dodane osobno.", ForeColor = Color.FromArgb(170, 170, 190), MaximumSize = new Size(750, 0), AutoSize = true, Location = new Point(36, 455) };
         tab.Controls.AddRange(new Control[] { title, subtitle, nameLabel, _username, versionLabel, _version, ramLabel, _ram, _play, _launchProgress, _launchStatus, note });
+    }
+
+    private Label? _horizonStatusLabel;
+
+    private void BuildHorizonTab(TabPage tab)
+    {
+        var title = new Label
+        {
+            Text = "Minecraft Horizon",
+            Font = new Font("Segoe UI", 29, FontStyle.Bold),
+            ForeColor = Color.White,
+            AutoSize = true,
+            Location = new Point(32, 30)
+        };
+        var subtitle = new Label
+        {
+            Text = "Osobny tryb Minecrafta uruchamiany przez oficjalny launcher Horizon.",
+            Font = new Font("Segoe UI", 11),
+            ForeColor = Color.FromArgb(165, 167, 185),
+            AutoSize = true,
+            Location = new Point(36, 82)
+        };
+        var panel = new Panel
+        {
+            Location = new Point(32, 135),
+            Size = new Size(800, 250),
+            BackColor = Color.FromArgb(23, 25, 38),
+            BorderStyle = BorderStyle.FixedSingle,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        var panelTitle = new Label
+        {
+            Text = "HORIZON  •  MINECRAFT W RUST",
+            Font = new Font("Segoe UI", 17, FontStyle.Bold),
+            ForeColor = Color.FromArgb(184, 91, 255),
+            AutoSize = true,
+            Location = new Point(24, 22)
+        };
+        var description = new Label
+        {
+            Text = "Horizon to osobny klient Minecraft Java 26.3 napisany w języku Rust.\nREXORX MAXX otworzy jego własny launcher, w którym instalujesz wersję,\nprzygotowujesz pliki gry i naciskasz Play.",
+            Font = new Font("Segoe UI", 11),
+            ForeColor = Color.FromArgb(220, 220, 232),
+            AutoSize = true,
+            Location = new Point(26, 68)
+        };
+        var download = new Button
+        {
+            Text = "Pobierz oficjalny Horizon",
+            Location = new Point(26, 160),
+            Size = new Size(235, 42),
+            BackColor = Color.FromArgb(75, 28, 125),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        download.FlatAppearance.BorderSize = 0;
+        download.Click += (_, _) => OpenHorizonDownloadPage();
+
+        var launch = new Button
+        {
+            Text = "Uruchom Horizon",
+            Location = new Point(275, 160),
+            Size = new Size(210, 42),
+            BackColor = Color.FromArgb(111, 32, 190),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        launch.FlatAppearance.BorderSize = 0;
+        launch.Click += (_, _) => LaunchHorizonLauncher();
+
+        _horizonStatusLabel = new Label
+        {
+            Text = "Horizon nie jest częścią standardowej instalacji REXORX MAXX.",
+            ForeColor = Color.FromArgb(190, 190, 205),
+            AutoSize = true,
+            Location = new Point(36, 410),
+            MaximumSize = new Size(850, 0)
+        };
+        var requirements = new Label
+        {
+            Text = "Wymagania i ograniczenia: Horizon obsługuje Minecraft Java 26.3. Potrzebuje własnego przygotowania gry i logowania w launcherze Horizon na konto Microsoft posiadające Minecraft Java. Mody Java z Fabric / Forge / NeoForge oraz OptiFine nie działają w Horizon — to osobny system.",
+            ForeColor = Color.FromArgb(150, 153, 172),
+            AutoSize = true,
+            MaximumSize = new Size(850, 0),
+            Location = new Point(36, 455)
+        };
+        panel.Controls.AddRange(new Control[] { panelTitle, description, download, launch });
+        tab.Controls.AddRange(new Control[] { title, subtitle, panel, _horizonStatusLabel, requirements });
+    }
+
+    private void OpenHorizonDownloadPage()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "https://playhorizon.dev/download",
+                UseShellExecute = true
+            });
+            if (_horizonStatusLabel is not null)
+                _horizonStatusLabel.Text = "Otwarto oficjalną stronę pobierania Horizon.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Nie udało się otworzyć strony Horizon:\\n" + ex.Message,
+                "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void LaunchHorizonLauncher()
+    {
+        var launcherPath = FindHorizonLauncher();
+        if (launcherPath is null)
+        {
+            if (_horizonStatusLabel is not null)
+                _horizonStatusLabel.Text = "Nie znaleziono launchera Horizon. Najpierw pobierz i zainstaluj go.";
+            var result = MessageBox.Show(
+                "Nie znaleziono zainstalowanego launchera Horizon. Czy otworzyć jego oficjalną stronę pobierania?",
+                "REXORX MAXX", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (result == DialogResult.Yes) OpenHorizonDownloadPage();
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = launcherPath, UseShellExecute = true });
+            if (_horizonStatusLabel is not null)
+                _horizonStatusLabel.Text = "Uruchomiono launcher Horizon. W nim wybierz wersję, przygotuj grę i kliknij Play.";
+        }
+        catch (Exception ex)
+        {
+            if (_horizonStatusLabel is not null)
+                _horizonStatusLabel.Text = "Nie udało się uruchomić Horizon: " + ex.Message;
+        }
+    }
+
+    private static string? FindHorizonLauncher()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var candidates = new[]
+        {
+            Path.Combine(local, "Programs", "Horizon", "horizon-launcher.exe"),
+            Path.Combine(local, "Programs", "Horizon Launcher", "horizon-launcher.exe"),
+            Path.Combine(local, "Horizon", "horizon-launcher.exe"),
+            Path.Combine(local, "Programs", "horizon-launcher.exe")
+        };
+
+        foreach (var candidate in candidates)
+            if (File.Exists(candidate)) return candidate;
+
+        var pathEntries = (Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var entry in pathEntries)
+        {
+            try
+            {
+                var candidate = Path.Combine(entry.Trim('"'), "horizon-launcher.exe");
+                if (File.Exists(candidate)) return candidate;
+            }
+            catch { }
+        }
+
+        var shortcutRoots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu)
+        };
+        foreach (var root in shortcutRoots)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
+            try
+            {
+                var shortcut = Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories)
+                    .FirstOrDefault(path => Path.GetFileNameWithoutExtension(path)
+                        .Contains("horizon", StringComparison.OrdinalIgnoreCase));
+                if (shortcut is not null) return shortcut;
+            }
+            catch { }
+        }
+
+        return null;
     }
 
     private async Task LoadMinecraftVersionsAsync()
