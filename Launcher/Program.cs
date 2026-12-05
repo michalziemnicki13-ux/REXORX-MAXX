@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net.Http;
+using System.Text.Json;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.ProcessBuilder;
@@ -17,67 +19,233 @@ internal static class Program
 
 internal sealed class LauncherForm : Form
 {
-    private readonly TextBox _username = new() { PlaceholderText = "Nazwa gracza (tryb offline)", Width = 260 };
-    private readonly ComboBox _version = new() { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly NumericUpDown _ram = new() { Minimum = 2, Maximum = 16, Value = 4, Width = 80 };
-    private readonly Button _play = new() { Text = "▶  URUCHOM MINECRAFT", Width = 260, Height = 48 };
-    private readonly Label _status = new() { AutoSize = true, Text = "Gotowy. Wybierz wersję Minecrafta." };
-    private readonly ProgressBar _progress = new() { Width = 420, Height = 16 };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(45) };
+    private const string Api = "https://api.modrinth.com/v2";
+    private readonly TextBox _username = new() { PlaceholderText = "Nazwa gracza (konto offline)", Width = 220 };
+    private readonly ComboBox _version = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly NumericUpDown _ram = new() { Minimum = 2, Maximum = 16, Value = 4, Width = 70 };
+    private readonly Button _play = new() { Text = "▶  URUCHOM MINECRAFT", Width = 230, Height = 43 };
+    private readonly Label _launchStatus = new() { AutoSize = true, Text = "Wybierz wersję i uruchom grę." };
+    private readonly ProgressBar _launchProgress = new() { Width = 400, Height = 16, Visible = false };
+    private readonly TextBox _search = new() { Width = 300, PlaceholderText = "Wpisz nazwę moda lub paczki..." };
+    private readonly ComboBox _type = new() { Width = 155, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _loader = new() { Width = 125, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly DataGridView _results = new();
+    private readonly Label _catalogStatus = new() { AutoSize = true, Text = "Wyszukaj projekt w katalogu Modrinth." };
+    private readonly Button _searchButton = new() { Text = "Szukaj", Width = 90, Height = 32 };
+    private readonly Button _installButton = new() { Text = "Pobierz i zainstaluj wybrany projekt", Width = 280, Height = 38, Enabled = false };
+    private readonly ProgressBar _installProgress = new() { Width = 280, Height = 15, Visible = false };
+    private readonly List<ProjectItem> _items = new();
     private bool _busy;
 
     public LauncherForm()
     {
         Text = "REXORX MAXX";
-        Width = 560;
-        Height = 420;
-        MinimumSize = new Size(560, 420);
+        Width = 1000;
+        Height = 700;
+        MinimumSize = new Size(800, 560);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(13, 14, 23);
         ForeColor = Color.White;
-        Font = new Font("Segoe UI", 10);
+        Font = new Font("Segoe UI", 9.5f);
 
-        var title = new Label
-        {
-            Text = "REXORX MAXX",
-            Font = new Font("Segoe UI", 25, FontStyle.Bold),
-            ForeColor = Color.FromArgb(177, 80, 255),
-            AutoSize = true,
-            Location = new Point(32, 24)
-        };
-        var subtitle = new Label
-        {
-            Text = "Twój launcher Minecrafta",
-            ForeColor = Color.Gainsboro,
-            AutoSize = true,
-            Location = new Point(36, 70)
-        };
-        var nameLabel = MakeLabel("Nazwa gracza", 36, 120);
-        _username.Location = new Point(36, 148);
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var catalogTab = new TabPage("Katalog Modrinth") { BackColor = Color.FromArgb(13, 14, 23), ForeColor = Color.White };
+        var playTab = new TabPage("Minecraft") { BackColor = Color.FromArgb(13, 14, 23), ForeColor = Color.White };
+        tabs.TabPages.Add(catalogTab);
+        tabs.TabPages.Add(playTab);
+        Controls.Add(tabs);
+        BuildCatalogTab(catalogTab);
+        BuildPlayTab(playTab);
+    }
+
+    private void BuildCatalogTab(TabPage tab)
+    {
+        var title = new Label { Text = "REXORX MAXX  /  KATALOG MODRINTH", Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = Color.FromArgb(181, 91, 255), AutoSize = true, Location = new Point(22, 18) };
+        var subtitle = new Label { Text = "Wyszukuj projekty i instaluj je bezpośrednio do folderu Minecrafta.", ForeColor = Color.Gainsboro, AutoSize = true, Location = new Point(25, 58) };
+        _search.Location = new Point(25, 105);
+        _type.Items.AddRange(new object[] { "Mody", "Paczki zasobów", "Shadery" });
+        _type.SelectedIndex = 0;
+        _type.Location = new Point(340, 105);
+        _loader.Items.AddRange(new object[] { "Fabric", "Forge", "NeoForge", "Quilt" });
+        _loader.SelectedIndex = 0;
+        _loader.Location = new Point(505, 105);
+        _searchButton.Location = new Point(640, 104);
+        _searchButton.BackColor = Color.FromArgb(111, 32, 190);
+        _searchButton.ForeColor = Color.White;
+        _searchButton.FlatStyle = FlatStyle.Flat;
+        _searchButton.FlatAppearance.BorderSize = 0;
+        _searchButton.Click += async (_, _) => await SearchAsync();
+        _search.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SearchAsync(); } };
+
+        _results.Location = new Point(25, 155);
+        _results.Size = new Size(920, 390);
+        _results.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        _results.BackgroundColor = Color.FromArgb(23, 25, 38);
+        _results.ForeColor = Color.White;
+        _results.GridColor = Color.FromArgb(48, 50, 67);
+        _results.BorderStyle = BorderStyle.None;
+        _results.EnableHeadersVisualStyles = false;
+        _results.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(45, 28, 67);
+        _results.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+        _results.DefaultCellStyle.BackColor = Color.FromArgb(23, 25, 38);
+        _results.DefaultCellStyle.ForeColor = Color.White;
+        _results.DefaultCellStyle.SelectionBackColor = Color.FromArgb(85, 35, 130);
+        _results.DefaultCellStyle.SelectionForeColor = Color.White;
+        _results.RowHeadersVisible = false;
+        _results.AllowUserToAddRows = false;
+        _results.ReadOnly = true;
+        _results.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        _results.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        _results.Columns.Add("title", "Projekt");
+        _results.Columns.Add("description", "Opis");
+        _results.Columns.Add("downloads", "Pobrania");
+        _results.Columns[0].FillWeight = 24;
+        _results.Columns[1].FillWeight = 58;
+        _results.Columns[2].FillWeight = 14;
+        _results.SelectionChanged += (_, _) => _installButton.Enabled = _results.SelectedRows.Count > 0 && !_busy;
+
+        _installButton.Location = new Point(25, 565);
+        _installButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        _installButton.BackColor = Color.FromArgb(111, 32, 190);
+        _installButton.ForeColor = Color.White;
+        _installButton.FlatStyle = FlatStyle.Flat;
+        _installButton.FlatAppearance.BorderSize = 0;
+        _installButton.Click += async (_, _) => await InstallSelectedAsync();
+        _installProgress.Location = new Point(325, 577);
+        _installProgress.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        _catalogStatus.Location = new Point(25, 615);
+        _catalogStatus.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        _catalogStatus.ForeColor = Color.LightGray;
+        tab.Controls.AddRange(new Control[] { title, subtitle, _search, _type, _loader, _searchButton, _results, _installButton, _installProgress, _catalogStatus });
+        _loader.Visible = true;
+        _type.SelectedIndexChanged += (_, _) => _loader.Visible = _type.SelectedIndex == 0;
+    }
+
+    private void BuildPlayTab(TabPage tab)
+    {
+        var title = new Label { Text = "URUCHOM MINECRAFT", Font = new Font("Segoe UI", 24, FontStyle.Bold), ForeColor = Color.FromArgb(181, 91, 255), AutoSize = true, Location = new Point(30, 30) };
+        var subtitle = new Label { Text = "REXORX MAXX pobierze brakujące pliki gry przy pierwszym uruchomieniu.", ForeColor = Color.Gainsboro, AutoSize = true, Location = new Point(34, 78) };
+        var nameLabel = MakeLabel("Nazwa gracza (konto offline)", 36, 140);
+        _username.Location = new Point(36, 168);
         _version.Items.AddRange(new object[] { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" });
         _version.SelectedIndex = 0;
-        var versionLabel = MakeLabel("Wersja Minecrafta", 36, 195);
-        _version.Location = new Point(36, 222);
-        var ramLabel = MakeLabel("RAM (GB)", 225, 195);
-        _ram.Location = new Point(225, 222);
-        _play.Location = new Point(36, 275);
+        var versionLabel = MakeLabel("Wersja Minecrafta", 36, 220);
+        _version.Location = new Point(36, 248);
+        var ramLabel = MakeLabel("RAM (GB)", 220, 220);
+        _ram.Location = new Point(220, 248);
+        _play.Location = new Point(36, 310);
         _play.BackColor = Color.FromArgb(111, 32, 190);
         _play.ForeColor = Color.White;
         _play.FlatStyle = FlatStyle.Flat;
         _play.FlatAppearance.BorderSize = 0;
         _play.Font = new Font("Segoe UI", 10, FontStyle.Bold);
         _play.Click += async (_, _) => await LaunchAsync();
-        _progress.Location = new Point(36, 340);
-        _progress.Style = ProgressBarStyle.Marquee;
-        _progress.MarqueeAnimationSpeed = 25;
-        _progress.Visible = false;
-        _status.Location = new Point(36, 365);
-        _status.ForeColor = Color.LightGray;
-
-        Controls.AddRange(new Control[] { title, subtitle, nameLabel, _username, versionLabel, _version, ramLabel, _ram, _play, _progress, _status });
+        _launchProgress.Location = new Point(36, 375);
+        _launchProgress.Style = ProgressBarStyle.Marquee;
+        _launchProgress.MarqueeAnimationSpeed = 25;
+        _launchStatus.Location = new Point(36, 405);
+        _launchStatus.ForeColor = Color.LightGray;
+        var note = new Label { Text = "Info: ten testowy moduł używa konta offline. Logowanie Microsoft i instalacja loaderów (Fabric / Forge / NeoForge) zostaną dodane osobno.", ForeColor = Color.FromArgb(170, 170, 190), MaximumSize = new Size(750, 0), AutoSize = true, Location = new Point(36, 455) };
+        tab.Controls.AddRange(new Control[] { title, subtitle, nameLabel, _username, versionLabel, _version, ramLabel, _ram, _play, _launchProgress, _launchStatus, note });
     }
 
     private static Label MakeLabel(string text, int x, int y) =>
         new() { Text = text, AutoSize = true, ForeColor = Color.FromArgb(190, 190, 205), Location = new Point(x, y) };
+
+    private async Task SearchAsync()
+    {
+        var query = _search.Text.Trim();
+        if (query.Length < 2) { _catalogStatus.Text = "Wpisz przynajmniej 2 znaki."; return; }
+        _searchButton.Enabled = false;
+        _catalogStatus.Text = "Szukam projektów na Modrinth…";
+        _results.Rows.Clear();
+        _items.Clear();
+        _installButton.Enabled = false;
+        try
+        {
+            var type = _type.SelectedIndex switch { 1 => "resourcepack", 2 => "shader", _ => "mod" };
+            var facets = new List<string[]> { new[] { "project_type:" + type } };
+            if (type == "mod") facets.Add(new[] { "categories:" + _loader.Text.ToLowerInvariant() });
+            var url = Api + "/search?query=" + Uri.EscapeDataString(query) +
+                      "&facets=" + Uri.EscapeDataString(JsonSerializer.Serialize(facets)) +
+                      "&limit=30&index=relevance";
+            using var response = await Http.GetAsync(url);
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            foreach (var hit in doc.RootElement.GetProperty("hits").EnumerateArray())
+            {
+                var item = new ProjectItem(
+                    hit.GetProperty("project_id").GetString() ?? "",
+                    hit.GetProperty("title").GetString() ?? "Bez nazwy",
+                    hit.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "",
+                    hit.TryGetProperty("downloads", out var dl) ? dl.GetInt32() : 0);
+                _items.Add(item);
+                _results.Rows.Add(item.Title, item.Description, item.Downloads.ToString("N0"));
+            }
+            _catalogStatus.Text = _items.Count == 0 ? "Nie znaleziono projektów. Zmień wyszukiwanie." : $"Znaleziono: {_items.Count}. Zaznacz projekt i kliknij „Pobierz i zainstaluj”.";
+        }
+        catch (Exception ex) { _catalogStatus.Text = "Błąd katalogu Modrinth: " + ex.Message; }
+        finally { _searchButton.Enabled = true; }
+    }
+
+    private async Task InstallSelectedAsync()
+    {
+        if (_results.SelectedRows.Count == 0) return;
+        var index = _results.SelectedRows[0].Index;
+        if (index < 0 || index >= _items.Count) return;
+        var project = _items[index];
+        _installButton.Enabled = false;
+        _installProgress.Visible = true;
+        _catalogStatus.Text = "Sprawdzam wersje projektu…";
+        try
+        {
+            var gameVersion = _version.SelectedItem?.ToString() ?? "1.21.11";
+            var type = _type.SelectedIndex switch { 1 => "resourcepack", 2 => "shader", _ => "mod" };
+            var loader = _loader.Text.ToLowerInvariant();
+            var versionsUrl = Api + "/project/" + Uri.EscapeDataString(project.Id) + "/version?game_versions=" +
+                Uri.EscapeDataString(JsonSerializer.Serialize(new[] { gameVersion }));
+            if (type == "mod")
+                versionsUrl += "&loaders=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loader }));
+            using var versionsResponse = await Http.GetAsync(versionsUrl);
+            versionsResponse.EnsureSuccessStatusCode();
+            using var versionsDoc = JsonDocument.Parse(await versionsResponse.Content.ReadAsStringAsync());
+            var versions = versionsDoc.RootElement.EnumerateArray().ToList();
+            if (versions.Count == 0)
+                throw new InvalidOperationException($"Brak wersji zgodnej z Minecraft {gameVersion}" + (type == "mod" ? $" i loaderem {loader}." : "."));
+            var selectedVersion = versions[0];
+            var files = selectedVersion.GetProperty("files").EnumerateArray().ToList();
+            var file = files.FirstOrDefault(f => f.TryGetProperty("primary", out var primary) && primary.GetBoolean());
+            if (file.ValueKind == JsonValueKind.Undefined) file = files.FirstOrDefault();
+            if (file.ValueKind == JsonValueKind.Undefined) throw new InvalidOperationException("Projekt nie ma pliku do pobrania.");
+            var fileName = Path.GetFileName(file.GetProperty("filename").GetString() ?? "mod-download");
+            var downloadUrl = file.GetProperty("url").GetString() ?? throw new InvalidOperationException("Brak adresu pliku.");
+            var targetFolder = type switch
+            {
+                "resourcepack" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "resourcepacks"),
+                "shader" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "shaderpacks"),
+                _ => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft", "mods")
+            };
+            Directory.CreateDirectory(targetFolder);
+            var targetPath = Path.Combine(targetFolder, fileName);
+            _catalogStatus.Text = "Pobieram " + fileName + "…";
+            using var download = await Http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+            download.EnsureSuccessStatusCode();
+            await using (var source = await download.Content.ReadAsStreamAsync())
+            await using (var destination = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                await source.CopyToAsync(destination);
+            _catalogStatus.Text = "Zainstalowano: " + fileName + " → " + targetFolder;
+            MessageBox.Show("Gotowe! Plik został pobrany do folderu:\n" + targetFolder +
+                (type == "mod" ? "\n\nPamiętaj: musisz mieć zainstalowany loader " + loader + " dla wersji " + gameVersion + "." : ""),
+                "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            _catalogStatus.Text = "Nie udało się zainstalować projektu.";
+            MessageBox.Show(ex.Message, "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { _installProgress.Visible = false; _installButton.Enabled = _results.SelectedRows.Count > 0; }
+    }
 
     private async Task LaunchAsync()
     {
@@ -88,25 +256,19 @@ internal sealed class LauncherForm : Form
             MessageBox.Show("Wpisz nazwę składającą się z 3–16 liter, cyfr lub znaku _. ", "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-
-        _busy = true;
-        _play.Enabled = false;
-        _progress.Visible = true;
+        _busy = true; _play.Enabled = false; _launchProgress.Visible = true;
         try
         {
-            _status.Text = "Przygotowywanie Minecrafta…";
-            var gamePath = new MinecraftPath();
-            var launcher = new MinecraftLauncher(gamePath);
+            _launchStatus.Text = "Przygotowywanie Minecrafta…";
+            var launcher = new MinecraftLauncher(new MinecraftPath());
             launcher.FileProgressChanged += (_, e) =>
             {
                 if (IsDisposed) return;
-                BeginInvoke(new Action(() => _status.Text = $"Pobieranie: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})"));
+                BeginInvoke(new Action(() => _launchStatus.Text = $"Pobieranie: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})"));
             };
-
             var version = _version.SelectedItem?.ToString() ?? "1.21.11";
             await launcher.InstallAsync(version);
-            _status.Text = "Uruchamianie gry…";
-
+            _launchStatus.Text = "Uruchamianie gry…";
             var options = new MLaunchOption
             {
                 Session = MSession.CreateOfflineSession(username),
@@ -114,18 +276,15 @@ internal sealed class LauncherForm : Form
             };
             var process = await launcher.BuildProcessAsync(version, options);
             process.Start();
-            _status.Text = "Minecraft został uruchomiony.";
+            _launchStatus.Text = "Minecraft został uruchomiony.";
         }
         catch (Exception ex)
         {
-            _status.Text = "Nie udało się uruchomić Minecrafta.";
-            MessageBox.Show("Wystąpił problem podczas uruchamiania:\n" + ex.Message, "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _launchStatus.Text = "Nie udało się uruchomić Minecrafta.";
+            MessageBox.Show("Problem podczas uruchamiania:\n" + ex.Message, "REXORX MAXX", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-        finally
-        {
-            _progress.Visible = false;
-            _play.Enabled = true;
-            _busy = false;
-        }
+        finally { _launchProgress.Visible = false; _play.Enabled = true; _busy = false; }
     }
+
+    private sealed record ProjectItem(string Id, string Title, string Description, int Downloads);
 }
