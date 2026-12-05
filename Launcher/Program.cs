@@ -52,7 +52,7 @@ internal sealed class LauncherForm : Form
         var sidebar = new Panel { Dock = DockStyle.Left, Width = 224, BackColor = Color.FromArgb(17, 19, 29), Padding = new Padding(14, 18, 14, 14) };
         var brand = new Label { Text = "R  REXORX\n    MAXX", Dock = DockStyle.Top, Height = 92, ForeColor = Color.FromArgb(177, 75, 255), Font = new Font("Segoe UI", 22, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
         var tagline = new Label { Text = "PLAY. MOD. ENJOY.", Dock = DockStyle.Top, Height = 30, ForeColor = Color.FromArgb(155, 157, 177), Font = new Font("Segoe UI", 8, FontStyle.Bold), TextAlign = ContentAlignment.TopCenter };
-        var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 210, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, 20, 0, 0) };
+        var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 330, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, 20, 0, 0) };
         var tabs = new TabControl { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed, ItemSize = new Size(1, 1), SizeMode = TabSizeMode.Fixed };
         var catalogTab = new TabPage("Katalog Modrinth") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
         var playTab = new TabPage("Minecraft") { BackColor = Color.FromArgb(9, 10, 16), ForeColor = Color.White };
@@ -65,7 +65,16 @@ internal sealed class LauncherForm : Form
             button.Click += (_, _) => { tabs.SelectedIndex = index; foreach (Control c in navPanel.Controls) if (c is Button b) b.BackColor = Color.FromArgb(17, 19, 29); button.BackColor = Color.FromArgb(77, 24, 132); };
             return button;
         }
-        navPanel.Controls.Add(MakeNav("⌕   Katalog Modrinth", 0, true));
+        Button MakeCatalogNav(string caption, int typeIndex)
+        {
+            var button = new Button { Text = caption, Width = 190, Height = 46, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(15, 0, 0, 0), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(17, 19, 29), ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Margin = new Padding(0, 4, 0, 4), Cursor = Cursors.Hand };
+            button.FlatAppearance.BorderSize = 0;
+            button.Click += (_, _) => { tabs.SelectedIndex = 0; _type.SelectedIndex = typeIndex; foreach (Control c in navPanel.Controls) if (c is Button b) b.BackColor = Color.FromArgb(17, 19, 29); button.BackColor = Color.FromArgb(77, 24, 132); };
+            return button;
+        }
+        navPanel.Controls.Add(MakeCatalogNav("✣   Mody", 0));
+        navPanel.Controls.Add(MakeCatalogNav("◈   Resource Packi", 1));
+        navPanel.Controls.Add(MakeCatalogNav("✧   Shadery", 2));
         navPanel.Controls.Add(MakeNav("▶   Minecraft", 1));
         var versionLabel = new Label { Text = "REXORX MAXX  •  v0.1", Dock = DockStyle.Bottom, Height = 34, ForeColor = Color.FromArgb(125, 127, 147), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 8) };
         sidebar.Controls.Add(navPanel);
